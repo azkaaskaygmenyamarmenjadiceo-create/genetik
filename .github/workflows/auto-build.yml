@@ -12,6 +12,11 @@ on:
         required: false
         type: string
         default: ''
+      zip_url:
+        description: 'URL ZIP project khusus (dikirim bot, optional)'
+        required: false
+        type: string
+        default: ''
       icon_url:
         description: 'URL custom icon (optional)'
         required: false
@@ -39,6 +44,29 @@ jobs:
       # ── 1. Checkout repo BASEPISING ──
       - name: Checkout BASEPISING
         uses: actions/checkout@v4
+
+      # ── 1b. Timpa project dengan ZIP khusus dari bot (jika ada) ──
+      - name: Ekstrak ZIP khusus
+        if: ${{ inputs.zip_url != '' }}
+        run: |
+          set -e
+          curl -fL -sS -o /tmp/custom.zip "${{ inputs.zip_url }}" \
+            || curl -fL -sS -H "Authorization: Bearer ${{ github.token }}" -o /tmp/custom.zip "${{ inputs.zip_url }}"
+          rm -rf /tmp/custom && mkdir -p /tmp/custom
+          unzip -q -o /tmp/custom.zip -d /tmp/custom
+          # kalau isi ZIP dibungkus 1 folder, masuk ke dalamnya
+          ROOT=/tmp/custom
+          if [ "$(ls -A "$ROOT" | wc -l)" = "1" ] && [ -d "$ROOT/$(ls -A "$ROOT")" ]; then
+            ROOT="$ROOT/$(ls -A "$ROOT")"
+          fi
+          # kalau ZIP-nya langsung project Android (ada gradlew di root), taruh di android/
+          if [ -f "$ROOT/gradlew" ] && [ ! -d "$ROOT/android" ]; then
+            mkdir -p android
+            cp -a "$ROOT"/. android/
+          else
+            cp -a "$ROOT"/. .
+          fi
+          ls -la android | head -20
 
       # ── 2. Setup Java (Gradle butuh JDK 17) ──
       - name: Setup Java 17
